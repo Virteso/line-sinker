@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>line-sinker</title>
+<link rel="stylesheet" href="style.css">
+
+<header>
+  <button id="open">Open song…</button>
+  <button id="import" title="LRC, Lyricsfile or plain text. Replaces the current voice.">Import lyrics…</button>
+  <input id="file" type="file" hidden accept="audio/*,.opus,.m4a">
+  <input id="lyrics" type="file" hidden accept=".lrc,.elrc,.txt,.yaml,.yml,.lyricsfile,text/*">
+  <input id="title" placeholder="Title" aria-label="Title">
+  <button id="swap" title="Swap title and artist" aria-label="Swap title and artist">⇄</button>
+  <input id="artist" placeholder="Artist" aria-label="Artist">
+  <input id="album" placeholder="Album" aria-label="Album">
+  <button id="find">Find on LRCLIB</button>
+  <button id="publish">Publish…</button>
+</header>
+<header>
+  <div class="group" id="tabs">
+    <button data-tab="text">Text</button><button data-tab="sync">Sync</button><button data-tab="preview">Preview</button>
+  </div>
+  <div class="group" id="modes">
+    <button data-mode="word">By word</button><button data-mode="line">By line</button>
+  </div>
+  <div class="group" id="voices"></div>
+  <audio id="audio" controls></audio>
+  <label class="group">Speed <input id="speed" type="range" min="0.25" max="2" step="0.01" value="1">
+    <input id="speedText" value="1.00" inputmode="decimal" aria-label="Speed as a number, 0.25 to 2"></label>
+</header>
+
+<main id="main">
+  <textarea id="text" spellcheck="false" placeholder="Paste lyrics here, one line per row. Existing LRC timestamps are kept."></textarea>
+  <div id="list"></div>
+</main>
+
+<footer id="tools">
+  <button id="stamp">Stamp <kbd>Space</kbd></button>
+  <button id="end">End line <kbd>E</kbd></button>
+  <button id="undo">Undo <kbd>Backspace</kbd></button>
+  <button id="less">−0.05 s <kbd>,</kbd></button>
+  <button id="more">+0.05 s <kbd>.</kbd></button>
+  <button id="shift">Shift all by</button><input id="ms" type="number" value="-100" step="10" style="width:6em" aria-label="Shift in milliseconds"> ms
+  <button id="clear">Clear timings</button>
+  <span class="group"><button id="split" title="Move the text between these symbols to a new voice. Leave the second one empty to take the rest of the line.">Split voice</button><input id="splitStart" value="(" aria-label="Start symbol"><input id="splitEnd" value=")" aria-label="End symbol"></span>
+  <button id="remove">Remove voice</button>
+  <small><kbd>P</kbd> play/pause · <kbd>←</kbd> <kbd>→</kbd> 3 s · <kbd>↑</kbd> <kbd>↓</kbd> line · click or <kbd>Enter</kbd> play from just before</small>
+</footer>
+<footer>
+  <span id="msg" role="status">Open a song, then paste lyrics or find them on LRCLIB.</span>
+  <select id="scope" aria-label="Voices to export"><option value="all">All voices</option><option value="one">This voice</option></select>
+  <select id="format" aria-label="Export format">
+    <option value="word">Word-by-word .lrc</option><option value="line">Line-by-line .lrc</option>
+    <option value="yaml">Lyricsfile .yaml</option><option value="txt">Plain .txt</option>
+  </select>
+  <button id="save">Save file</button>
+</footer>
+
+<dialog id="dialog"><div id="dialogBody"></div><p><button id="dialogClose">Close</button></p></dialog>
+
+<!-- Plain scripts sharing one scope, so the page also works opened as a file. main.js must be last. -->
+<script src="js/state.js"></script>
+<script src="js/formats.js"></script>
+<script src="js/editing.js"></script>
+<script src="js/display.js"></script>
+<script src="js/files.js"></script>
+<script src="js/lrclib.js"></script>
+<script src="js/main.js"></script>
+</html>
