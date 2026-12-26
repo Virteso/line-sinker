@@ -32,7 +32,7 @@ function parseWords(body) { // "<00:01.00>word <00:02.00> word"
 }
 
 function parseLrc(text) {
-  const out = [], meta = {}
+  const out = [], meta = {}, marks = new Set()
   let repeated = false
   for (const raw of text.trim().split(/\r?\n/)) {
     const tag = raw.match(/^\[([a-z#]+):(.*)\]\s*$/i)
@@ -40,43 +40,53 @@ function parseLrc(text) {
     const head = raw.match(/^\s*(?:\[\d+:\d+(?:[.:]\d+)?\]\s*)*/)[0]
     const times = [...head.matchAll(stampRe)].map(m => secs(m[1], m[2]))
     const { words, end } = parseWords(raw.slice(head.length))
-    if (!words.length) { // a timed empty line ends the line before it
-      const prev = out.findLast(L => L.words.length)
-      if (times.length && prev && prev.t != null) prev.end ??= times[0]
-      else out.push({ t: null, end: null, words: [] })
+    if (!words.length) {
+      const prev = out.at(-1)
+      if (!times.length || !prev || prev.words.length || prev.t == null) out.push({ t: times[0] ?? null, words: [] })
       continue
     }
     if (times.length > 1) repeated = true
-    for (const t of times.length ? times : [words[0].t]) out.push({ t, end, words: words.map(w => ({ ...w })) })
+    for (const t of times.length ? times : [words[0].t]) out.push({ t, words: words.map(w => ({ ...w })) })
+    if (end != null && times.length < 2) { // a time after the last word is the end of the line
+      const mark = { t: end, words: [] }
+      marks.add(mark)
+      out.push(mark)
+    }
+  }
+  // An end that just meets the next line needs no line of its own.
+  for (const m of marks) {
+    const i = out.indexOf(m)
+    if (out.slice(i + 1).find(L => L.t != null)?.t < m.t + 0.05) out.splice(i, 1)
   }
   while (out.length && !out[0].words.length) out.shift()
-  return { meta, lines: repeated ? out.filter(L => L.words.length).sort((a, b) => a.t - b.t) : out }
+  return { meta, lines: repeated ? out.filter(L => L.words.length || L.t != null).sort((a, b) => a.t - b.t) : out }
 }
 
 function toLrc(byWord, src = lines) {
-  return src.map((L, i) => {
-    if (!L.words.length) return ''
-    let s = L.t == null ? '' : `[${fmt(L.t)}] `
-    s += byWord ? L.words.map(w => (w.t == null ? '' : `<${fmt(w.t)}>`) + w.s).join('').trim() : textOf(L)
-    // An overlapping line can't be ended in LRC without also ending the next one.
-    const next = src.slice(i + 1).find(n => n.t != null)
-    if (L.t != null && L.end != null && (!next || next.t > L.end)) s += `\n[${fmt(L.end)}]`
-    return s
+  return src.map(L => {
+    const time = L.t == null ? '' : `[${fmt(L.t)}]`
+    if (!L.words.length) return time
+    return time + (time && ' ') + (byWord ? L.words.map(w => (w.t == null ? '' : `<${fmt(w.t)}>`) + w.s).join('').trim() : textOf(L))
   }).join('\n').trim() + '\n'
 }
 
-const plain = src => src.map(textOf).join('\n').trim() + '\n'
+const plain = src => src.map(textOf).join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n'
 
 function merged() { // all voices as one list: the first voice, with the others slotted in by time
   const out = [...voices[0]]
   for (const L of voices.slice(1).flat()) {
-    if (!L.words.length) continue
+    if (!L.words.length && L.t == null) continue
     let i = L.t == null ? -1 : out.findIndex(n => n.t != null && n.t > L.t)
     if (i < 0) i = out.length
-    else while (i && !out[i - 1].words.length) i--
+    else while (i && !out[i - 1].words.length && out[i - 1].t == null) i--
     out.splice(i, 0, L)
   }
-  return out
+  // A line can't be ended here if another voice has started since, as that would end the other one too.
+  return out.filter((L, i) => {
+    if (L.words.length || L.t == null) return true
+    const before = out.slice(0, i).findLast(n => n.words.length && n.t != null)
+    return !before || voices.find(v => v.includes(L)).includes(before)
+  })
 }
 
 function toYaml(src) {
@@ -85,7 +95,7 @@ function toYaml(src) {
   if ($('album').value) y += `  album: ${q($('album').value)}\n`
   if (audio.duration) y += `  duration_ms: ${ms(audio.duration)}\n`
   y += '  instrumental: false\n'
-  const timed = src.filter(L => L.t != null).sort((a, b) => a.t - b.t)
+  const timed = src.filter(L => L.words.length && L.t != null).sort((a, b) => a.t - b.t)
   y += timed.length ? 'lines:\n' : 'lines: []\n'
   for (const L of timed) {
     y += `- text: ${q(textOf(L))}\n  start_ms: ${ms(L.t)}\n`
@@ -134,9 +144,9 @@ function parseYaml(y) { // the lines/words part of a Lyricsfile, as a list of vo
     const free = found.find(v => (v.at(-1).end ?? 0) - line.t < 0.5)
     free ? free.push(line) : found.push([line])
   }
-  // An end that just meets the next line needs no mark of its own.
-  for (const v of found) v.forEach((L, i) => { if (v[i + 1] && L.end > v[i + 1].t - 0.05) L.end = null })
-  return found
+  // Ends become empty lines, except those that just meet the next line.
+  return found.map(v => v.flatMap(({ t, end, words }, i) =>
+    end == null || end > v[i + 1]?.t - 0.05 ? { t, words } : [{ t, words }, { t: end, words: [] }]))
 }
 
 function readLyrics(text) { // any supported file, as {meta, voices}

@@ -14,6 +14,7 @@ async function openFiles(files) {
       URL.revokeObjectURL(audio.src)
       audio.src = URL.createObjectURL(f)
       audio.playbackRate = $('speed').value
+      loadStrip(f)
       base = f.name.replace(/\.[^.]+$/, '')
       const m = base.match(/^(.+?) - (.+?)(?: \((.+)\))?$/) // Title - Artist (Album)
       $('title').value = m ? m[1] : base

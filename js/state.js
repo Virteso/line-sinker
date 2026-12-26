@@ -1,19 +1,19 @@
 // What is being edited: the voices, undo history and autosave.
 
 const $ = id => document.getElementById(id), audio = $('audio')
-// A line is {t, end, words: [{s, t}]}, in seconds or null. A line without words is a paragraph break.
+// A line is {t, words: [{s, t}]}, in seconds or null. A line without words is empty: with a time, the line before it ends there.
 // Each voice is its own list of lines; `lines` is always voices[voice], the one being edited.
 let voices = [[]], voice = 0, lines = voices[0], cur = { l: 0, w: 0 }, last = null, undo = [], tab = 'text', mode = 'word', base = ''
 
 function lineEnd(L) {
-  if (L.end != null) return L.end
   const own = voices.find(v => v.includes(L)) || lines
-  const next = own.reduce((e, n) => n.t != null && n.t > L.t && n.t < e ? n.t : e, Infinity)
+  const after = own.reduce((e, n) => n.t != null && n.t > L.t && !(n.t >= e?.t) ? n : e, null), next = after?.t ?? Infinity
+  if (after && !after.words.length) return next
   // With several voices, one that goes quiet shouldn't stay lit until its next line.
   return voices.length > 1 ? Math.min(next, Math.max(L.t, ...L.words.map(w => w.t ?? 0)) + 5) : next
 }
 const say = (text, bad) => { $('msg').textContent = text; $('msg').className = bad ? 'bad' : '' }
-const item = p => p && lines[p.l] && (mode === 'word' ? lines[p.l].words[p.w] : lines[p.l])
+const item = p => p && lines[p.l] && (mode === 'word' && lines[p.l].words.length ? lines[p.l].words[p.w] : lines[p.l])
 const snap = () => { undo.push({ voices: structuredClone(voices), voice, cur: { ...cur } }); if (undo.length > 300) undo.shift() }
 
 const VOICE_BREAK = '\n[next voice]\n'

@@ -5,7 +5,44 @@
 <title>line-sinker</title>
 <link rel="stylesheet" href="style.css">
 
+<header id="player"><output id="time">00:00.00 / 00:00.00</output><audio id="audio" controls></audio></header>
 <header>
+  <div class="group" id="tabs">
+    <button data-tab="text">Text</button><button data-tab="sync">Sync</button><button data-tab="preview">Preview</button>
+  </div>
+  <div class="group" id="modes">
+    <button data-mode="word">By word</button><button data-mode="line">By line</button>
+  </div>
+  <div class="group" id="voices"></div>
+  <label class="group">Speed <input id="speed" type="range" min="0.25" max="1" step="0.01" value="1">
+    <input id="speedText" value="1.00" inputmode="decimal" aria-label="Speed as a number, 0.25 to 1"></label>
+  <button id="spectral" title="Show or hide the spectrogram above the lyrics">Spectrogram</button>
+  <button id="dark" title="Dark mode" aria-label="Dark mode"><svg viewBox="0 0 24 24">
+    <path class="sun" d="M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10M12 1v2.5M12 20.5v2.5M1 12h2.5M20.5 12h2.5M4.2 4.2l1.8 1.8M18 18l1.8 1.8M4.2 19.8l1.8-1.8M18 6l1.8-1.8"/>
+    <path class="moon" d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z" transform="rotate(15 12 12)"/></svg></button>
+  <small id="keys"><kbd>P</kbd> play/pause · <kbd>←</kbd> <kbd>→</kbd> 3 s · <kbd>H</kbd> bottom bar<span> · <kbd>↑</kbd> <kbd>↓</kbd> line · click or <kbd>Enter</kbd> play from just before</span></small>
+</header>
+
+<canvas id="strip" hidden aria-label="Spectrogram"></canvas>
+
+<main id="main">
+  <textarea id="text" spellcheck="false" placeholder="Paste lyrics here, one line per row. Existing LRC timestamps are kept."></textarea>
+  <div id="list"></div>
+</main>
+
+<button id="bar" title="Hide or show the bottom bar (H)" aria-label="Bottom bar"></button>
+<footer id="tools">
+  <button id="stamp">Stamp <kbd>Space</kbd></button>
+  <button id="newline" title="Add an empty line, which ends the line before it. While playing it is timed right away.">New line <kbd>N</kbd></button>
+  <button id="undo">Undo <kbd>Backspace</kbd></button>
+  <button id="less">−0.05 s <kbd>,</kbd></button>
+  <button id="more">+0.05 s <kbd>.</kbd></button>
+  <span class="combo"><button id="shift">Shift all by</button><input id="ms" type="number" value="-100" step="10" aria-label="Shift in milliseconds"> ms</span>
+  <span class="combo"><button id="split" title="Move the text between these symbols to a new voice. Leave the second one empty to take the rest of the line.">Split voice</button><input id="splitStart" value="(" aria-label="Start symbol"><input id="splitEnd" value=")" aria-label="End symbol"></span>
+  <button id="clear">Clear timings</button>
+  <small>Spectrogram: click to go there · double-click to time the selected word there · drag a marker to move it · scroll · <kbd>+</kbd> <kbd>−</kbd> or Ctrl+scroll to zoom</small>
+</footer>
+<footer id="song">
   <button id="open">Open song…</button>
   <button id="import" title="LRC, Lyricsfile or plain text. Replaces the current voice.">Import lyrics…</button>
   <input id="file" type="file" hidden accept="audio/*,.opus,.m4a">
@@ -15,40 +52,11 @@
   <input id="artist" placeholder="Artist" aria-label="Artist">
   <input id="album" placeholder="Album" aria-label="Album">
   <button id="find">Find on LRCLIB</button>
-  <button id="publish">Publish…</button>
-</header>
-<header>
-  <div class="group" id="tabs">
-    <button data-tab="text">Text</button><button data-tab="sync">Sync</button><button data-tab="preview">Preview</button>
-  </div>
-  <div class="group" id="modes">
-    <button data-mode="word">By word</button><button data-mode="line">By line</button>
-  </div>
-  <div class="group" id="voices"></div>
-  <audio id="audio" controls></audio>
-  <label class="group">Speed <input id="speed" type="range" min="0.25" max="2" step="0.01" value="1">
-    <input id="speedText" value="1.00" inputmode="decimal" aria-label="Speed as a number, 0.25 to 2"></label>
-</header>
-
-<main id="main">
-  <textarea id="text" spellcheck="false" placeholder="Paste lyrics here, one line per row. Existing LRC timestamps are kept."></textarea>
-  <div id="list"></div>
-</main>
-
-<footer id="tools">
-  <button id="stamp">Stamp <kbd>Space</kbd></button>
-  <button id="end">End line <kbd>E</kbd></button>
-  <button id="undo">Undo <kbd>Backspace</kbd></button>
-  <button id="less">−0.05 s <kbd>,</kbd></button>
-  <button id="more">+0.05 s <kbd>.</kbd></button>
-  <button id="shift">Shift all by</button><input id="ms" type="number" value="-100" step="10" style="width:6em" aria-label="Shift in milliseconds"> ms
-  <button id="clear">Clear timings</button>
-  <span class="group"><button id="split" title="Move the text between these symbols to a new voice. Leave the second one empty to take the rest of the line.">Split voice</button><input id="splitStart" value="(" aria-label="Start symbol"><input id="splitEnd" value=")" aria-label="End symbol"></span>
-  <button id="remove">Remove voice</button>
-  <small><kbd>P</kbd> play/pause · <kbd>←</kbd> <kbd>→</kbd> 3 s · <kbd>↑</kbd> <kbd>↓</kbd> line · click or <kbd>Enter</kbd> play from just before</small>
+  <button id="calibrate">Calibrate</button>
 </footer>
 <footer>
   <span id="msg" role="status">Open a song, then paste lyrics or find them on LRCLIB.</span>
+  <button id="publish">Publish to lrclib.net</button>
   <select id="scope" aria-label="Voices to export"><option value="all">All voices</option><option value="one">This voice</option></select>
   <select id="format" aria-label="Export format">
     <option value="word">Word-by-word .lrc</option><option value="line">Line-by-line .lrc</option>
@@ -64,7 +72,10 @@
 <script src="js/formats.js"></script>
 <script src="js/editing.js"></script>
 <script src="js/display.js"></script>
+<script src="js/spectrogram.js"></script>
+<script src="js/visualizer.js"></script>
 <script src="js/files.js"></script>
 <script src="js/lrclib.js"></script>
+<script src="js/calibrate.js"></script>
 <script src="js/main.js"></script>
 </html>

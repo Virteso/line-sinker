@@ -3,7 +3,9 @@
 function splitVoice(start, end) { // moves text between the symbols to a new voice; no end symbol means the rest of the line
   if (!start) return say('Enter the symbol that starts the second voice.', true)
   const kept = [], moved = []
+  let home = kept // where the last line went
   for (const L of lines) {
+    if (!L.words.length) { (L.t == null ? kept : home).push(L); continue }
     const stay = [], go = []
     let inside = false
     for (const w of L.words) {
@@ -21,7 +23,8 @@ function splitVoice(start, end) { // moves text between the symbols to a new voi
       }
     }
     if (stay.length || !go.length) kept.push({ ...L, t: go.length ? stay[0].t ?? L.t : L.t, words: stay })
-    if (go.length) moved.push({ t: go[0].t, end: null, words: go })
+    if (go.length) moved.push({ t: go[0].t ?? (stay.length ? null : L.t), words: go })
+    home = stay.length || !go.length ? kept : moved
   }
   if (!moved.length) return say(`This voice has nothing between ${start} and ${end || 'the end of a line'}.`, true)
   snap()
@@ -32,21 +35,28 @@ function splitVoice(start, end) { // moves text between the symbols to a new voi
 
 function moveLine(L, delta) {
   L.t = Math.max(0, L.t + delta)
-  if (L.end != null) L.end = Math.max(0, L.end + delta)
   for (const w of L.words) if (w.t != null) w.t = Math.max(0, w.t + delta)
 }
 
 function advance() {
   if (mode === 'word' && cur.w + 1 < lines[cur.l].words.length) return cur.w++
-  do cur.l++; while (lines[cur.l] && !lines[cur.l].words.length)
+  cur.l++
   cur.w = 0
 }
 
 // The song position when a key or button was pressed, even if the page was too busy to react at once.
-const pressedAt = e => Math.max(0, audio.currentTime - (performance.now() - e.timeStamp) / 1000 * audio.playbackRate)
+const pressedAt = (e, player = audio, delay = 0) => {
+  const then = e.timeStamp - delay
+  return Math.max(0, player === audio && clock ? clockAt(then) : player.currentTime - (performance.now() - then) / 1000 * player.playbackRate)
+}
+const stampedAt = e => pressedAt(e, audio, delays.tapDelay) // the sound the press was meant for
 
 function stamp(t) {
   if (audio.paused) return audio.src ? audio.play() : say('Open a song first.', true)
+  place(t)
+}
+
+function place(t) { // times the selected word or line and moves on to the next
   const L = lines[cur.l]
   if (!L) return say('Every line is done. Check it in Preview.')
   snap()
@@ -54,20 +64,29 @@ function stamp(t) {
     if (L.t == null) L.t = t
     else moveLine(L, t - L.t)
   } else {
-    L.words[cur.w].t = t
+    if (L.words.length) L.words[cur.w].t = t
     if (cur.w === 0 || L.t == null) L.t = t
   }
-  if (L.end != null && L.end <= t) L.end = null
   last = { ...cur }
   advance()
   requestAnimationFrame(changed) // drawing is slow, so it waits until the stamp is done
 }
 
-function endLine(t) {
-  const L = last && lines[last.l]
-  if (!L || L.t == null || t <= L.t) return say('Stamp a line first, then press E when its singing stops.', true)
+// Adds an empty line. While playing it goes after the line stamped last and gets the time, so that line ends there.
+// While paused it goes below the selected line, to be stamped later. An empty line that is already there is used.
+function newLine(t) {
+  const playing = !audio.paused, l = playing && last ? last.l : Math.min(cur.l, lines.length - 1), at = l + 1
+  if (!lines[l]?.words.length) return say(lines[l] ? 'This line is already empty.' : 'Add some lyrics first.', true)
   snap()
-  L.end = t
+  if (!lines[at] || lines[at].words.length) {
+    lines.splice(at, 0, { t: null, words: [] })
+    if (cur.l >= at) cur.l++
+  }
+  if (playing) {
+    lines[at].t = t
+    last = { l: at, w: 0 }
+    if (cur.l === at) advance()
+  } else cur = { l: at, w: 0 }
   changed()
 }
 
@@ -86,6 +105,7 @@ function nudge(delta) {
 
 function select(l, w) {
   cur = { l, w: mode === 'word' ? w : 0 }
+  last = null
   render()
   if (!audio.src) return say('Open a song first.', true)
   const from = leadIn(l, item(cur)?.t)
@@ -100,7 +120,6 @@ function leadIn(l, t) { // where to start playing so there is time to hear the s
 }
 
 function stepLine(d) {
-  let l = cur.l + d
-  while (lines[l] && !lines[l].words.length) l += d
-  if (lines[l]) { cur = { l, w: 0 }; render() }
+  const l = cur.l + d
+  if (lines[l]) { cur = { l, w: 0 }; last = null; render() }
 }

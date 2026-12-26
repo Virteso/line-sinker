@@ -1,31 +1,52 @@
 :root { color-scheme: light dark; --bg: light-dark(#f6f5f2, #17181b); --card: light-dark(#fff, #212328);
   --fg: light-dark(#1f2024, #ececec); --dim: light-dark(#6a6b72, #9a9ca5); --edge: light-dark(#dcdad4, #363941);
-  --hot: light-dark(#a34a00, #ffb347); --sel: light-dark(#ffe6c9, #4a3517); }
+  --hot: light-dark(#a34a00, #ffb347); --sel: light-dark(#ffe6c9, #4a3517); --end: light-dark(#c0185a, #ff7aa8); }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
 body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, sans-serif }
 header, footer { background: var(--card); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
 header { border-bottom: 1px solid var(--edge) }
 footer { border-top: 1px solid var(--edge) }
+#strip { width: 100%; height: 190px; flex: none; background: var(--card); touch-action: none;
+  caret-color: var(--hot); text-decoration-color: var(--end); outline-color: var(--fg); border-bottom: 1px solid var(--edge) }
 main { flex: 1; overflow: auto; min-height: 0 }
 button, input, select, textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--edge); border-radius: 6px; padding: 5px 10px }
 button { cursor: pointer }
 button:hover { border-color: var(--hot) }
+#calibrate { background: var(--hot); border-color: var(--hot); color: var(--card); font-weight: 600 }
+#calibrate:hover { filter: brightness(1.15) }
+.bare #tools, .bare footer:not(:has(.bad)), .bare footer > :not(#msg) { display: none } /* warnings still show */
+#bar { position: relative; align-self: flex-end; height: 22px; margin: -22px 24px 0 0; padding: 0 16px; font-size: 11px; line-height: 1; background: var(--card); border-bottom: 0; border-radius: 6px 6px 0 0 }
 button:disabled { opacity: .5; cursor: default }
 button[aria-pressed=true] { background: var(--sel); border-color: var(--hot) }
 :focus-visible { outline: 2px solid var(--hot); outline-offset: 1px }
-header input { flex: 1 1 130px; min-width: 0 }
-#splitStart, #splitEnd { width: 3.5em; text-align: center }
+#song input { flex: 1 1 130px; min-width: 0 }
+#splitStart, #splitEnd { width: 2.6em; text-align: center }
 #speed { flex: none; width: 110px; padding: 0; accent-color: var(--hot) }
 #speedText { flex: none; width: 4em; text-align: center }
-audio { flex: 1 1 320px; height: 38px }
+#player { flex-wrap: nowrap }
+audio { flex: 1; min-width: 0; height: 38px }
+audio::-webkit-media-controls-current-time-display, audio::-webkit-media-controls-time-remaining-display { display: none }
+#dark { margin-left: auto; width: 54px; height: 30px; padding: 2px; border-radius: 15px; background: var(--bg) }
+#dark svg { display: block; width: 24px; height: 24px; padding: 4px; border-radius: 50%; background: var(--hot); color: var(--card); fill: currentColor; transition: translate .2s }
+#dark[aria-pressed=true] svg { translate: 24px }
+#dark[aria-pressed=true] .sun, #dark[aria-pressed=false] .moon { display: none }
+.sun { stroke: currentColor; stroke-width: 2.2; stroke-linecap: round }
+#keys { flex-basis: 100% }
+#time { font-variant-numeric: tabular-nums; white-space: nowrap }
+.text #spectral, .preview #spectral, .text #keys, .preview #keys span { display: none }
+.combo { display: inline-flex; align-items: center; gap: 4px; padding-right: 6px; background: var(--bg); border: 1px solid var(--edge); border-radius: 6px }
+.combo:hover { border-color: var(--hot) }
+.combo button { border: 0; background: none; padding-right: 4px }
+.combo input { background: var(--card); padding: 1px 4px }
+#ms { width: 5em }
 .group { display: flex; gap: 4px; align-items: center }
 .space { flex: 1 }
 #msg { color: var(--dim); flex: 1 1 200px }
 #msg.bad { color: var(--hot) }
 #text { display: block; width: 100%; height: 100%; border: 0; border-radius: 0; padding: 16px; resize: none; font: 14px/1.6 ui-monospace, monospace }
 #list { max-width: 900px; margin: auto; padding: 16px }
-.line { display: flex; gap: 12px; padding: 3px 8px; border-radius: 6px; min-height: 14px; border-left: 3px solid transparent }
+.line { display: flex; gap: 12px; padding: 3px 8px; border-radius: 6px; min-height: 32px; border-left: 3px solid transparent }
 .line.cur { background: var(--card); border-left-color: var(--hot) }
 .time { flex: 0 0 5.2em; color: var(--dim); font-variant-numeric: tabular-nums; cursor: pointer }
 .words { white-space: pre-wrap; font-size: 18px }
@@ -33,9 +54,10 @@ audio { flex: 1 1 320px; height: 38px }
 .w.timed { text-decoration: underline 2px var(--edge); text-underline-offset: 5px }
 .w.cur { background: var(--sel); box-shadow: 0 0 0 2px var(--hot) }
 .on .sung { color: var(--hot) }
+.end .time { color: var(--end); font-weight: 600 }
+.line:not(:has(.w)) { cursor: pointer }
 .bad .time { color: var(--hot); font-weight: 600 }
-.end { color: var(--dim); font-size: 12px; align-self: center }
-.preview .time, .preview .end { display: none }
+.preview .time { display: none }
 .preview #list { padding: 35vh 16px; text-align: center }
 .preview .line { justify-content: center; opacity: .4; border: 0; background: none; transition: opacity .2s }
 .preview .line.on { opacity: 1 }
@@ -48,6 +70,14 @@ dialog { color: var(--fg); background: var(--card); border: 1px solid var(--edge
 dialog h2 { margin: 0 0 8px; font-size: 18px }
 .hit { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--edge) }
 .hit div { flex: 1; min-width: 0 }
+dialog .group { gap: 8px }
+dialog input[type=number] { width: 6em }
+dialog input[type=range] { flex: 1; min-width: 0; padding: 0; accent-color: var(--hot) }
+.bars { display: grid; grid-template-columns: 1fr 1fr 1fr 2fr; gap: 8px; margin: 12px 0 }
+.bars span { height: 64px; display: grid; place-items: center; font-weight: 600; border-radius: 6px; border: 2px solid var(--edge) }
+.bars span:last-child { border-color: var(--hot) }
+.bars .lit { background: var(--fg); color: var(--card) }
+.bars .lit:last-child { background: var(--hot) }
 small { color: var(--dim) }
 kbd { border: 1px solid var(--edge); border-radius: 4px; padding: 0 5px; font-size: 12px }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
