@@ -23,7 +23,8 @@ function store() {
     for (const k of ['title', 'artist', 'album']) localStorage[k] = $(k).value
   } catch {}
 }
-function changed() { $('text').value = toLrc(true).trimStart(); store(); render() }
+const plainView = () => lines.map(textOf).join('\n')
+function changed() { $('text').value = plainView(); store(); render() }
 
 function setLines(next, ...more) { // replaces the current voice; more voices are added after the last
   snap()

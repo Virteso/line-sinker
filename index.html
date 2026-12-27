@@ -26,7 +26,7 @@
 <canvas id="strip" hidden aria-label="Spectrogram"></canvas>
 
 <main id="main">
-  <textarea id="text" spellcheck="false" placeholder="Paste lyrics here, one line per row. Existing LRC timestamps are kept."></textarea>
+  <textarea id="text" spellcheck="false" placeholder="Paste lyrics here, one line per row. LRC and Lyricsfile text also works. Timings are kept when you change the text."></textarea>
   <div id="list"></div>
 </main>
 
@@ -45,7 +45,7 @@
 <footer id="song">
   <button id="open">Open song…</button>
   <button id="import" title="LRC, Lyricsfile or plain text. Replaces the current voice.">Import lyrics…</button>
-  <input id="file" type="file" hidden accept="audio/*,.opus,.m4a">
+  <input id="file" type="file" hidden accept="audio/*,.opus,.ogx,.m4a">
   <input id="lyrics" type="file" hidden accept=".lrc,.elrc,.txt,.yaml,.yml,.lyricsfile,text/*">
   <input id="title" placeholder="Title" aria-label="Title">
   <button id="swap" title="Swap title and artist" aria-label="Swap title and artist">⇄</button>

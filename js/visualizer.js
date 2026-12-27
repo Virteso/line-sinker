@@ -59,9 +59,10 @@ function drawStrip(now = stripNow) {
   drawnAt = time
   if (following && !drag) {
     const ahead = now - stripSpan * 2 / 3 - stripStart
-    if (!inView()) { if (audio.paused || time > stillUntil) scrollStrip(now - stripSpan * 0.1) } // turn the page
     // While playing, the line stops at two thirds and the picture moves instead. It glides there if the line was further.
-    else if (!audio.paused && ahead > 0 && time > stillUntil) scrollStrip(stripStart + Math.min(ahead, passed * stripSpan * 1.5))
+    if (!audio.paused && ahead > 0 && ahead < stripSpan) {
+      if (time > stillUntil) scrollStrip(stripStart + Math.min(ahead, passed * Math.max(stripSpan * 1.5, ahead * 4)))
+    } else if (!inView() && time > stillUntil) scrollStrip(now - stripSpan * 0.1) // turn the page
   }
   if (inView()) following = true
 
@@ -100,11 +101,11 @@ function zoomStrip(factor, x = (stripNow - stripStart) / stripSpan * strip.clien
 
 strip.onwheel = e => {
   e.preventDefault()
-  stillUntil = performance.now() + 600
+  stillUntil = performance.now() + 1500
   const by = (e.deltaY || e.deltaX) * (e.deltaMode ? 30 : 1)
   if (e.ctrlKey) return zoomStrip(1.002 ** by, e.offsetX)
   scrollStrip(stripStart + by / 1000 * stripSpan)
-  following = false
+  if (audio.paused) following = false
   drawStrip()
 }
 strip.onpointerdown = e => {

@@ -1,13 +1,17 @@
 // Opening songs and lyrics, saving exports.
 
+function useLyrics({ meta, voices: found }) {
+  setLines(...found)
+  for (const [k, id] of [['ti', 'title'], ['ar', 'artist'], ['al', 'album']]) if (meta[k]) $(id).value = meta[k]
+}
+
 async function openFiles(files) {
   for (const f of files) {
-    if (!/^(audio|video)\//.test(f.type) && !/\.(opus|ogg|oga|mp3|m4a|flac|wav|aac|webm)$/i.test(f.name)) {
-      const { meta, voices: found } = readLyrics(await f.text())
-      if (!found.some(v => v.length)) { say('No lyrics found in ' + f.name, true); continue }
+    if (!/^(audio|video)\//.test(f.type) && !/\.(opus|ogg|oga|ogx|mp3|m4a|flac|wav|aac|webm)$/i.test(f.name)) {
+      const found = readLyrics(await f.text())
+      if (!found.voices.some(v => v.length)) { say('No lyrics found in ' + f.name, true); continue }
       takeText()
-      setLines(...found)
-      for (const [k, id] of [['ti', 'title'], ['ar', 'artist'], ['al', 'album']]) if (meta[k]) $(id).value = meta[k]
+      useLyrics(found)
       tab = 'sync'
       show('sync')
     } else {

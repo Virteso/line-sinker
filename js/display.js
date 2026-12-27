@@ -1,6 +1,6 @@
 // Drawing the lyrics and following playback.
 
-let view = [], ends = [], rows = [] // what is on screen: one voice in Sync, all of them in Preview
+let view = [], ends = [], rows = [], cols = [] // what is on screen: one voice in Sync, all of them in Preview
 
 function problems(lines) { // indexes of lines whose times run backwards
   const bad = new Set()
@@ -16,7 +16,7 @@ function problems(lines) { // indexes of lines whose times run backwards
 
 function render() {
   const all = tab === 'preview', bad = problems(lines)
-  view = all ? merged() : lines
+  view = all ? voices.flat() : lines
   ends = view.map(lineEnd)
   rows = view.map((L, i) => {
     const l = all ? -1 : i, v = all ? voices.findIndex(x => x.includes(L)) : voice
@@ -39,9 +39,21 @@ function render() {
       words.append(s, w.s.slice(body.length))
     })
     row.append(time, words)
+    if (!all) {
+      const edit = Object.assign(el('button', ''), { className: 'edit', title: 'Edit or delete this line', ariaLabel: 'Edit or delete this line', onclick: () => editLine(i) })
+      edit.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 21v-4.5L13.5 6 18 10.5 7.5 21zM15 4.5l2-2a1.5 1.5 0 0 1 2 0L21.5 5a1.5 1.5 0 0 1 0 2l-2 2z"/></svg>'
+      row.append(edit)
+    }
     return row
   })
-  $('list').replaceChildren(...rows)
+  // In Preview each voice is a column that scrolls on its own.
+  cols = all ? voices.filter(v => v.some(L => L.words.length)).map(v => {
+    const box = document.createElement('div'), own = view.flatMap((L, i) => v.includes(L) ? i : [])
+    box.className = 'col'
+    box.append(...own.map(i => rows[i]))
+    return { box, own, now: null }
+  }) : []
+  $('list').replaceChildren(...all ? cols.map(c => c.box) : rows)
   if (tab === 'sync') rows[cur.l]?.scrollIntoView({ block: 'center' })
   $('voices').hidden = !lines.length && voices.length < 2
   $('voices').replaceChildren(...voices.map((_, i) => {
@@ -52,14 +64,17 @@ function render() {
     return b
   }), Object.assign(el('button', '+'), { title: 'Add a voice', ariaLabel: 'Add a voice', onclick: () => {
     takeText(); snap(); voices.push([]); useVoice(voices.length - 1); show('text'); $('text').focus()
-  } }), Object.assign(el('button', '−'), { id: 'remove', hidden: voices.length < 2, title: 'Delete the selected voice', ariaLabel: 'Delete the selected voice', onclick: () => {
+  } }), ...[[-1, '‹', 'left'], [1, '›', 'right']].map(([by, sign, way]) => Object.assign(el('button', sign), {
+    hidden: voices.length < 2, disabled: !voices[voice + by], title: `Move the selected voice ${way}`, ariaLabel: `Move the selected voice ${way}`, onclick: () => {
+      takeText(); snap(); voices.splice(voice + by, 0, ...voices.splice(voice, 1)); useVoice(voice + by)
+    } })), Object.assign(el('button', '−'), { id: 'remove', hidden: voices.length < 2, title: 'Delete the selected voice', ariaLabel: 'Delete the selected voice', onclick: () => {
     if (!confirm(`Delete voice ${voice + 1}?`)) return
     takeText(); snap(); voices.splice(voice, 1); useVoice(Math.max(0, voice - 1)); say('Voice deleted. Undo brings it back.')
   } }))
   $('scope').hidden = voices.length < 2
   const sung = lines.filter(L => L.words.length), done = sung.filter(L => L.t != null).length
   if (sung.length) say((voices.length > 1 ? `Voice ${voice + 1}: ` : '') + `${done} of ${sung.length} lines timed` + (bad.size ? ` · ${bad.size} with times running backwards, first at ${fmt(lines[Math.min(...bad)].t)}` : ''), bad.size)
-  paint(true)
+  paint()
 }
 
 // audio.currentTime moves in uneven steps, worst at slow speeds. While playing, this clock runs
@@ -78,33 +93,32 @@ function songTime() {
   return song
 }
 
-let onNow = ''
-function paint(force) {
+function paint() {
   // While playing, follow what is heard, which can be later than what is being played.
-  const at = songTime(), t = at - (audio.paused ? 0 : delays.showDelay / 1000 * audio.playbackRate), on = []
+  const at = songTime(), t = at - (audio.paused ? 0 : delays.showDelay / 1000 * audio.playbackRate)
   view.forEach((L, i) => {
     const active = L.words.length && L.t != null && t >= L.t && t < ends[i]
     rows[i]?.classList.toggle('on', !!active)
     if (!active) return
-    on.push(i)
     const spans = rows[i].querySelectorAll('.w')
     let at = L.t
-    L.words.forEach((w, n) => { at = w.t ?? at; spans[n].classList.toggle('sung', at <= t) })
+    L.words.forEach((w, n) => { at = w.t ?? at; spans[n]?.classList.toggle('sung', at <= t) })
   })
-  if (tab === 'preview' && on.length && (force || on.join() !== onNow))
-    rows[on[0]].scrollIntoView({ block: 'center', behavior: force ? 'auto' : 'smooth' })
-  onNow = on.join()
+  for (const c of cols) { // keep the line that started last in the middle
+    const row = rows[c.own.findLast(i => view[i].words.length && view[i].t != null && view[i].t <= t) ?? c.own[0]]
+    if (row === c.now) continue
+    const a = row.getBoundingClientRect(), b = c.box.getBoundingClientRect()
+    c.box.scrollTo({ top: c.box.scrollTop + a.top - b.top - (b.height - a.height) / 2, behavior: c.now ? 'smooth' : 'auto' })
+    c.now = row
+  }
   $('time').textContent = `${fmt(at)} / ${fmt(audio.duration || 0)}`
   drawStrip(t)
 }
 function loop() { paint(); if (!audio.paused) requestAnimationFrame(loop) }
-audio.onplay = () => { following = true; loop() }
-audio.onpause = audio.ondurationchange = () => { resetClock(); paint() }
-audio.onseeked = () => { resetClock(); following = true; paint() }
-
-function takeText() { // apply edits made in the Text tab
-  if (tab === 'text' && $('text').value.trim() !== toLrc(true).trim()) setLines(parseLrc($('text').value).lines)
-}
+audio.onplay = () => { following = true; stillUntil = 0; loop() }
+audio.ondurationchange = () => { resetClock(); paint() }
+audio.onpause = () => { resetClock(); following = false; paint() } // the spectrogram stays where it was scrolled to
+audio.onseeked = () => { resetClock(); following = true; if (audio.currentTime < stripStart || audio.currentTime > stripStart + stripSpan) stillUntil = 0; paint() }
 
 function show(next) {
   takeText()
@@ -114,7 +128,7 @@ function show(next) {
   $('list').hidden = tab === 'text'
   $('tools').hidden = tab !== 'sync'
   showStrip()
-  if (tab === 'text') $('text').value = toLrc(true).trimStart()
+  if (tab === 'text') $('text').value = plainView()
   document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab))
   document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode))
   render()

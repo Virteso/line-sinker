@@ -33,6 +33,73 @@ function splitVoice(start, end) { // moves text between the symbols to a new voi
   useVoice(voices.length - 1)
 }
 
+// Which old item each new one continues, as indexes or -1. Equal ones are matched in order, and an
+// item that was changed continues the old one in its place.
+function matches(before, after) {
+  const n = before.length, m = after.length, common = Array.from({ length: n + 1 }, () => Array(m + 1).fill(0))
+  for (let i = n; i--;) for (let j = m; j--;)
+    common[i][j] = before[i] === after[j] ? common[i + 1][j + 1] + 1 : Math.max(common[i + 1][j], common[i][j + 1])
+  if (n === m && after.filter((x, i) => x === before[i]).length === common[0][0]) return after.map((_, i) => i) // nothing moved
+  const from = Array(m).fill(-1)
+  for (let i = 0, j = 0; i < n && j < m;) {
+    if (before[i] === after[j]) from[j++] = i++
+    else common[i + 1][j] >= common[i][j + 1] ? i++ : j++
+  }
+  let at = -1
+  for (let j = 0; j < m; j++) {
+    if (from[j] < 0 && at + 1 < n && !from.includes(at + 1)) from[j] = at + 1
+    if (from[j] >= 0) at = from[j]
+  }
+  return from
+}
+
+function reworded(L, text) { // the line with a new text and the times that still fit
+  if (text.trim() === textOf(L)) return L
+  const words = split(text), from = matches(L.words.map(w => w.s.trim()), words.map(w => w.s.trim()))
+  words.forEach((w, i) => w.t = L.words[from[i]]?.t ?? null)
+  return { t: words[0]?.t ?? L.t, words }
+}
+
+function takeText() { // apply edits made in the Text tab
+  const text = $('text').value
+  if (tab !== 'text' || text === plainView()) return
+  if (/^\s*\[(\d+:\d|[a-z#]+:.*\]\s*$)|<\d+:\d|^(version|metadata|lines|plain):/im.test(text)) return useLyrics(readLyrics(text))
+  const rows = text.split('\n'), from = matches(lines.map(textOf), rows.map(r => r.trim()))
+  const next = rows.map((r, i) => from[i] < 0 ? { t: null, words: split(r) } : reworded(lines[from[i]], r))
+  while (next.length && !next.at(-1).words.length && next.at(-1).t == null) next.pop()
+  setLines(text.trim() ? next : [])
+}
+
+function editLine(l) { // turns a row of the Sync tab into a text field
+  const row = rows[l], input = document.createElement('input'), remove = el('button', 'Delete')
+  let open = true
+  const close = change => {
+    if (!open) return
+    open = false
+    const { scrollTop } = $('main')
+    if (change) {
+      snap()
+      change()
+      last = null
+      if (l === cur.l) cur.w = 0
+      changed()
+    } else render()
+    $('main').scrollTop = scrollTop
+  }
+  const save = () => close(input.value.trim() !== textOf(lines[l]) && (() => lines[l] = reworded(lines[l], input.value)))
+  input.value = textOf(lines[l])
+  input.ariaLabel = 'Text of this line'
+  input.onkeydown = e => {
+    if (e.key === 'Enter' && !e.isComposing) save()
+    if (e.key === 'Escape') close()
+  }
+  remove.onclick = () => close(() => { lines.splice(l, 1); if (l < cur.l) cur.l-- })
+  row.onclick = null
+  row.replaceChildren(row.firstChild, input, remove)
+  input.focus()
+  row.addEventListener('focusout', e => row.contains(e.relatedTarget) || save())
+}
+
 function moveLine(L, delta) {
   L.t = Math.max(0, L.t + delta)
   for (const w of L.words) if (w.t != null) w.t = Math.max(0, w.t + delta)

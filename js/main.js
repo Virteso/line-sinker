@@ -45,7 +45,7 @@ document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
   show(tab)
 })
 // Mouse clicks shouldn't leave focus on a control, or Space would press it again instead of stamping.
-document.addEventListener('click', e => { if (e.detail && e.target.closest('button, audio')) document.activeElement.blur() })
+document.addEventListener('click', e => { if (e.detail) document.activeElement.closest('button, audio')?.blur() })
 audio.addEventListener('focus', () => audio.blur())
 $('speed').addEventListener('pointerup', e => e.target.blur())
 
@@ -69,7 +69,7 @@ document.addEventListener('drop', e => { e.preventDefault(); openFiles([...e.dat
 for (const k of ['title', 'artist', 'album']) $(k).value = localStorage[k] || ''
 voices = (localStorage.lrc || '').split(VOICE_BREAK).map(v => parseLrc(v).lines)
 lines = voices[0]
-$('text').value = lines.length ? toLrc(true) : ''
+$('text').value = plainView()
 showDark(localStorage.dark ? localStorage.dark === 'true' : matchMedia('(prefers-color-scheme: dark)').matches)
 showBar(localStorage.bar !== 'false')
 show(lines.length ? 'sync' : 'text')
